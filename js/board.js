@@ -439,8 +439,8 @@ window.LP = window.LP || {};
           window.removeEventListener('pointermove', move);
           window.removeEventListener('pointerup', up);
           const target = document.elementsFromPoint(m.clientX, m.clientY).map((el) => el.closest && el.closest('.scard')).find((el) => el && el.dataset.task !== from.id);
-          if (target) LP.link(from.id, target.dataset.task);
-          else drawLinks(root);
+          // якщо стрілка не зʼявилась (коло), прибираємо пунктир, що тягнувся за курсором
+          if (!target || !LP.link(from.id, target.dataset.task)) drawLinks(root);
         };
         window.addEventListener('pointermove', move);
         window.addEventListener('pointerup', up);

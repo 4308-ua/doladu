@@ -768,21 +768,34 @@ window.LP = window.LP || {};
 
   // ---------- Стрілки між справами на дошці: ланцюжки з часом ----------
   // Кожна справа має щонайбільше одну вхідну й одну вихідну стрілку — виходить ланцюжок.
+  // Повертає true, якщо стрілка зʼявилась.
   LP.link = function (from, to) {
-    if (from === to) return;
+    if (from === to) return false;
+    const links = LP.data.links;
+    const same = links.find((l) => l.from === from && l.to === to);
+    if (same) return true;
+    // передумав і тягнеш у зворотний бік: стара стрілка зникає, її перерва переходить до нової
+    const back = links.find((l) => l.from === to && l.to === from);
+    const rest = back ? links.filter((l) => l !== back) : links;
     // не замикаємо коло
     let cur = to;
     const seen = new Set();
     while (cur && !seen.has(cur)) {
-      if (cur === from) return;
+      if (cur === from) {
+        LP.toast('Так вийде коло. Стрілки ведуть від першої справи до останньої');
+        return false;
+      }
       seen.add(cur);
-      const next = LP.data.links.find((l) => l.from === cur);
+      const next = rest.find((l) => l.from === cur);
       cur = next ? next.to : null;
     }
-    LP.data.links = LP.data.links.filter((l) => l.from !== from && l.to !== to);
+    const prevOut = rest.find((l) => l.from === from);
     const t = LP.task(from);
-    LP.data.links.push({ id: u.uid(), from, to, gap: t && t.duration >= LP.BREAK_AFTER ? 10 : 0 });
+    const gap = back ? back.gap || 0 : prevOut ? prevOut.gap || 0 : t && t.duration >= LP.BREAK_AFTER ? 10 : 0;
+    LP.data.links = rest.filter((l) => l.from !== from && l.to !== to);
+    LP.data.links.push({ id: u.uid(), from, to, gap });
     LP.save();
+    return true;
   };
   LP.unlink = function (id) {
     LP.data.links = LP.data.links.filter((l) => l.id !== id);
