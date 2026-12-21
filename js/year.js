@@ -92,7 +92,41 @@ window.LP = window.LP || {};
     const W = mob ? Math.max(300, (root.clientWidth || document.documentElement.clientWidth) - 28) : Math.max(1180, (root.clientWidth || document.documentElement.clientWidth) - 64);
     const PADL = mob ? 12 : 28, PADR = mob ? 12 : 28;
     const span = W - PADL - PADR;
-    const xOf = (date) => PADL + (days(from, date) / total) * span;
+    // кожен місяць має щонайменше MINW пікселів, щоб навіть неповний місяць на краю року мав свою колонку;
+    // решту ширини ділять пропорційно дням
+    const mseg = [];
+    for (let cur = from; cur < to;) {
+      const y = Number(cur.slice(0, 4)), m = Number(cur.slice(5, 7));
+      const nxt = m === 12 ? `${y + 1}-01-01` : `${y}-${pad(m + 1)}-01`;
+      const end = nxt < to ? nxt : to;
+      mseg.push({ from: cur, to: end, d: days(cur, end) });
+      cur = nxt;
+    }
+    const MINW = mob ? 0 : Math.min(104, Math.floor(span / mseg.length)); // на вузькому екрані місяці просто рівні
+    let fixedSet = new Set();
+    for (let k = 0; k < 4; k++) {
+      const flexDays = mseg.reduce((n, s, i) => n + (fixedSet.has(i) ? 0 : s.d), 0);
+      const ppd = (span - fixedSet.size * MINW) / Math.max(1, flexDays);
+      mseg.forEach((s, i) => { if (s.d * ppd < MINW) fixedSet.add(i); });
+    }
+    {
+      const flexDays = mseg.reduce((n, s, i) => n + (fixedSet.has(i) ? 0 : s.d), 0);
+      const ppd = (span - fixedSet.size * MINW) / Math.max(1, flexDays);
+      let x = PADL;
+      mseg.forEach((s, i) => { s.x0 = x; s.w = fixedSet.has(i) ? MINW : s.d * ppd; x += s.w; });
+    }
+    const xOf = (date) => {
+      if (date <= from) return PADL;
+      if (date >= to) return PADL + span;
+      const s = mseg.find((g) => date < g.to) || mseg[mseg.length - 1];
+      return s.x0 + (days(s.from, date) / s.d) * s.w;
+    };
+    // дата під точкою на лінії
+    const dateOfX = (x) => {
+      const s = mseg.find((g) => x < g.x0 + g.w) || mseg[mseg.length - 1];
+      const k = u.clamp((x - s.x0) / s.w, 0, 0.99999);
+      return u.addDays(s.from, Math.floor(k * s.d));
+    };
     const HMAX = mob ? 52 : 132; // вища дуга лише з'їдає місце над лінією
     const nowIn = today >= from && today < to;
     const WD = ['НД', 'ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ'];
@@ -171,9 +205,7 @@ window.LP = window.LP || {};
     let lead = [];
     segs.forEach((sg) => {
       // зливаємо лише неповний місяць на краю року, якщо йому тісно; повні місяці завжди мають свою колонку
-      if (sg.x1 - sg.x0 >= 96 || !isPart(sg) || segs.length < 3) { cols.push({ x0: lead.length ? lead[0].x0 : sg.x0, x1: sg.x1, groups: lead.concat(sg) }); lead = []; }
-      else if (cols.length) { const c = cols[cols.length - 1]; c.groups.push(sg); c.x1 = sg.x1; }
-      else lead.push(sg);
+      cols.push({ x0: sg.x0, x1: sg.x1, groups: [sg] }); // кожен місяць — окрема колонка (ширина гарантована вище)
     });
     const itemHtml = (e) => {
       const past = e.past != null ? e.past : e.date < today;
@@ -343,8 +375,7 @@ window.LP = window.LP || {};
     const hit = svg.querySelector('.yr-hit');
     const dateAt = (clientX) => {
       const r = stage.getBoundingClientRect();
-      const k = u.clamp((clientX - r.left - PADL) / span, 0, 0.99999);
-      return u.addDays(from, Math.floor(k * total));
+      return dateOfX(u.clamp(clientX - r.left, PADL, PADL + span - 0.01));
     };
     const showGuide = (clientX) => {
       const d = dateAt(clientX);

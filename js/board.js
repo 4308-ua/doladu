@@ -86,32 +86,152 @@ window.LP = window.LP || {};
   // План: розкладена дошка в тому ж порядку, з часом і перервами
   LP.planHtml = function (plan, dragTag) {
     const rows = plan.items.map((it, k) => `
-      <li class="pl-row ${dragTag ? 'bl-item' : ''}" data-task="${it.task.id}" ${dragTag ? 'title="Перетягни лише цю справу. Натисни, щоб змінити"' : ''}>
-        <span class="mono pl-time">${u.fmtTime(it.start)}</span>${LP.moodDot(it.task.mood)}<span class="pl-title" ${dragTag ? '' : `data-edit="${it.task.id}"`}>${u.esc(it.task.title)}</span>
+      <li class="pl-row ${dragTag ? 'bl-item' : 'pl-movable'}" data-task="${it.task.id}" ${dragTag ? 'title="Перетягни лише цю справу. Натисни, щоб змінити"' : ''}>
+        ${dragTag ? '' : `<span class="pl-move" data-pl-move="${it.task.id}" title="Тягни, щоб змінити порядок або перенести в інший план" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>`}<span class="mono pl-time">${u.fmtTime(it.start)}</span>${LP.moodDot(it.task.mood)}<span class="pl-title" ${dragTag ? '' : `data-edit="${it.task.id}"`}>${u.esc(it.task.title)}</span>
         <span class="tag">${u.fmtHours(it.end - it.start).toUpperCase()}${it.task.bonus ? ' ★' : ''}</span>
       </li>${k < plan.items.length - 1 && it.gap ? `<li class="pl-gap mono">перерва ${it.gap} хв</li>` : ''}`).join('');
     return `<div class="bl-plan" data-plan="${plan.id}">
       <div class="pl-head" ${dragTag ? 'data-plan-drag="' + plan.id + '" title="Перетягни в день, і весь план стане туди з тим самим порядком і перервами"' : ''}>
         <span class="label">ПЛАН · ${u.fmtTime(plan.start)}—${u.fmtTime(plan.end)}</span>
-        <span class="mono muted">${plan.items.length} СПРАВ${plan.items.length < 5 ? 'І' : ''}</span>
+        <span class="mono muted">${plan.items.length} СПРАВ${plan.items.length < 5 ? 'И' : ''}</span>
+        <button type="button" class="btn btn-sm pl-day" data-plan-day="${plan.id}" title="Поставити весь план у розклад на обраний день з тим самим часом">НА ДЕНЬ →</button>
         ${dragTag ? '<span class="pl-grip mono">⠿ ТЯГНИ</span>' : `<button type="button" class="icon-btn small" data-plan-board="${plan.id}" title="Повернути план на дошку" aria-label="Повернути план на дошку">↩</button>`}
       </div>
       <ol class="pl-list">${rows}</ol>
     </div>`;
   };
 
+  // ---------- Перенесення справ між планами (на «Дні»): тягнемо за крапки ----------
+  function bindPlanMoves(root) {
+    const side = root.querySelector('.bl-panel, .board-side, aside') || root;
+    root.querySelectorAll('[data-pl-move]').forEach((grip) => {
+      grip.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const row = grip.closest('.pl-movable');
+        const id = grip.dataset.plMove;
+        const r0 = row.getBoundingClientRect();
+        const ghost = row.cloneNode(true);
+        ghost.classList.add('pl-ghost');
+        ghost.style.width = r0.width + 'px';
+        document.body.appendChild(ghost);
+        row.classList.add('is-moving');
+        document.body.classList.add('pl-dragging');
+        const mark = document.createElement('div');
+        mark.className = 'pl-drop-mark';
+        let target = null;
+        const place = (x, y) => {
+          ghost.style.left = x - 20 + 'px';
+          ghost.style.top = y - 16 + 'px';
+          mark.remove();
+          root.querySelectorAll('.bl-plan.is-target, .bl-loose-drop.is-target').forEach((el) => el.classList.remove('is-target'));
+          const el = document.elementsFromPoint(x, y).find((n) => n.closest && (n.closest('.bl-plan') || n.closest('.bl-group') || n.closest('.bl-loose-drop')));
+          const plan = el && el.closest('.bl-plan');
+          if (plan) {
+            const rows = Array.from(plan.querySelectorAll('.pl-row')).filter((r) => r !== row);
+            let idx = rows.findIndex((r) => { const b = r.getBoundingClientRect(); return y < b.top + b.height / 2; });
+            if (idx < 0) idx = rows.length;
+            target = { plan: plan.dataset.plan, index: idx };
+            plan.classList.add('is-target');
+            const list = plan.querySelector('.pl-list');
+            if (rows[idx]) list.insertBefore(mark, rows[idx]); else list.appendChild(mark);
+          } else if (el && (el.closest('.bl-group') || el.closest('.bl-loose-drop'))) {
+            target = { plan: null };
+            (el.closest('.bl-loose-drop') || el.closest('.bl-group')).classList.add('is-target');
+          } else target = null;
+        };
+        place(e.clientX, e.clientY);
+        const move = (m) => place(m.clientX, m.clientY);
+        const up = () => {
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', up);
+          ghost.remove(); mark.remove(); row.classList.remove('is-moving');
+          document.body.classList.remove('pl-dragging');
+          root.querySelectorAll('.is-target').forEach((el) => el.classList.remove('is-target'));
+          if (!target) return;
+          const t = LP.task(id);
+          const from = t && t.plan ? t.plan.id : null;
+          if (target.plan === null && !from) return;
+          LP.movePlanTask(id, target.plan, target.index);
+          LP.toast(target.plan ? 'Справу перенесено в план' : 'Справу винесено з плану');
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+      });
+    });
+  }
+
+  // ---------- План на обраний день ----------
+  LP.openPlanDay = function (planId) {
+    const plan = LP.backlogPlans().find((p) => p.id === planId);
+    if (!plan) return;
+    const today = u.today();
+    const base = LP.view.weekStart && LP.view.weekStart > today ? LP.view.weekStart : today;
+    const days = Array.from({ length: 14 }, (_, i) => u.addDays(base, i));
+    const conflicts = (date, start) => {
+      const end = start + (plan.end - plan.start);
+      return LP.occurrences(date, date).filter((o) => o.ev.start < end && o.ev.end > start).map((o) => o.ev.title);
+    };
+    let chosen = days[0];
+    const dayBtn = (d) => `<button type="button" class="pd-day ${d === chosen ? 'on' : ''} ${u.weekday(d) >= 5 ? 'weekend' : ''} ${d === today ? 'is-today' : ''}" data-pd="${d}" title="${d === today ? 'Сьогодні' : d === u.addDays(today, 1) ? 'Завтра' : u.DAYS_LONG[u.weekday(d)]}"><small>${u.DAYS_SHORT[u.weekday(d)].toUpperCase()}</small><b>${u.parse(d).getDate()}</b><i>${u.fmtDay(d).split(' ')[1] || ''}</i></button>`;
+    LP.modal({
+      title: 'План на день',
+      body: `<p class="hint">${plan.items.length} справ${plan.items.length < 5 ? 'и' : ''} стануть у розклад у тому ж порядку, з тим самим часом і перервами.</p>
+        <div class="pd-days">${days.map(dayBtn).join('')}</div>
+        <div class="row"><label class="field"><span>Або інший день</span><input type="date" name="pdDate" value="${chosen}"></label>
+        <label class="field field-narrow"><span>Початок</span><input type="time" name="pdStart" value="${u.fmtTime(plan.start)}" step="300"></label></div>
+        <p class="hint pd-warn" hidden></p>`,
+      submitText: 'Поставити в розклад',
+      onOpen: (form) => {
+        const warn = form.querySelector('.pd-warn');
+        const check = () => {
+          const start = u.parseTime(form.pdStart.value || u.fmtTime(plan.start));
+          const c = chosen ? conflicts(chosen, start) : [];
+          warn.hidden = !c.length;
+          warn.textContent = c.length ? `У цей час уже є: ${c.slice(0, 3).join(', ')}${c.length > 3 ? ' та ще ' + (c.length - 3) : ''}. План стане поруч, потім можна посунути.` : '';
+        };
+        form.querySelectorAll('[data-pd]').forEach((b) => b.addEventListener('click', () => {
+          chosen = b.dataset.pd;
+          form.pdDate.value = chosen;
+          form.querySelectorAll('[data-pd]').forEach((x) => x.classList.toggle('on', x === b));
+          check();
+        }));
+        form.pdDate.addEventListener('change', () => {
+          chosen = form.pdDate.value;
+          form.querySelectorAll('[data-pd]').forEach((x) => x.classList.toggle('on', x.dataset.pd === chosen));
+          check();
+        });
+        form.pdStart.addEventListener('change', check);
+        check();
+      },
+      onSubmit: (form) => {
+        const date = form.pdDate.value || chosen;
+        if (!date) { LP.showErrors(form, ['Обери день.']); return false; }
+        const start = u.parseTime(form.pdStart.value || u.fmtTime(plan.start));
+        LP.planToWeek(planId, date, start);
+        LP.toast(`План стоїть у розкладі: ${u.DAYS_SHORT[u.weekday(date)]} ${u.fmtDay(date)}`);
+      },
+    });
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-plan-day]');
+    if (b) { e.stopPropagation(); LP.openPlanDay(b.dataset.planDay); }
+  });
+
   function backlogHtml() {
     const list = LP.looseBacklog();
     const plans = LP.backlogPlans();
     if (!list.length && !plans.length) return '<p class="empty-note">Поки порожньо. Натисни «Усе в беклог →» або відправ сюди окрему картку.</p>';
-    return plans.map((p) => LP.planHtml(p, false)).join('') + ORDER.map((m) => {
+    return plans.map((p) => LP.planHtml(p, false)).join('') + (plans.length ? '<div class="bl-loose-drop">Відпусти тут, щоб винести справу з плану</div>' : '') + ORDER.map((m) => {
       const items = list.filter((t) => t.mood === m);
       if (!items.length) return '';
       return `<div class="bl-group">
         <div class="label">${LP.MOODS[m].toUpperCase()} · ${items.length}</div>
         <ul class="bl-list">${items.map((t) => {
           const g = t.goalId ? LP.goal(t.goalId) : null;
-          return `<li class="bl-row">
+          return `<li class="bl-row pl-movable" data-task="${t.id}">
+            <span class="pl-move" data-pl-move="${t.id}" title="Тягни в план, щоб додати туди" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
             ${LP.moodDot(t.mood)}
             <button type="button" class="bl-title-btn" data-edit="${t.id}">${u.esc(t.title)}</button>
             <span class="tag">${u.fmtHours(t.duration).toUpperCase()}${g ? ' [' + u.esc(g.tag) + ']' : ''}${t.bonus ? ' ★' : ''}</span>
@@ -285,6 +405,7 @@ window.LP = window.LP || {};
       if (n && LP.toast) LP.toast(`У БЕКЛОЗІ: ${n} · CTRL+Z — ВІДКОТИТИ`);
     });
     root.querySelectorAll('[data-plan-board]').forEach((b) => b.addEventListener('click', () => LP.planToBoard(b.dataset.planBoard)));
+    bindPlanMoves(root);
 
     root.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => LP.openTaskForm(LP.task(b.dataset.edit))));
     root.querySelectorAll('[data-to-board]').forEach((b) =>

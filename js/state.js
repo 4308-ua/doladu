@@ -177,7 +177,8 @@ window.LP = window.LP || {};
       // Telegram: куди писати, за скільки хвилин нагадувати (-1 — ні), о котрій надсилати план дня (-1 — ні)
       tgChat: d.settings && d.settings.tgChat ? String(d.settings.tgChat).trim() : '',
       calToken: d.settings && /^[0-9a-f]{24,64}$/.test(d.settings.calToken || '') ? d.settings.calToken : '',
-      aiOk: !!(d.settings && d.settings.aiOk), // людина погодилась, що фраза й назви йдуть у Claude
+      aiOk: !!(d.settings && d.settings.aiOk),
+      journalAt: d.settings && Number.isFinite(d.settings.journalAt) ? d.settings.journalAt : 21 * 60, // нагадування про «Як ти?» (хв), -1 — вимкнено // людина погодилась, що фраза й назви йдуть у Claude
       remindBefore: d.settings && Number.isFinite(d.settings.remindBefore) ? d.settings.remindBefore : 10,
       morningAt: d.settings && Number.isFinite(d.settings.morningAt) ? d.settings.morningAt : 8 * 60,
       tourDone: !!(d.settings && d.settings.tourDone),
@@ -979,6 +980,30 @@ window.LP = window.LP || {};
       if (fit.length) LP.addTaskEvents(task, date, fit, true);
       task.plan = null;
     });
+    LP.save();
+  };
+  // Перенести справу в план (або в інший план) на місце index; planId = null — винести з плану в беклог
+  LP.movePlanTask = function (taskId, planId, index) {
+    const t = LP.task(taskId);
+    if (!t) return;
+    const src = t.plan && t.plan.id !== planId ? t.plan.id : null;
+    const renumber = (pid) => LP.backlog().filter((x) => x.plan && x.plan.id === pid).sort((a, b) => a.plan.i - b.plan.i).forEach((x, i) => { x.plan.i = i; });
+    t.stage = 'backlog';
+    if (!planId) {
+      t.plan = null;
+    } else {
+      const members = LP.backlog().filter((x) => x.plan && x.plan.id === planId).sort((a, b) => a.plan.i - b.plan.i);
+      const plan = LP.backlogPlans().find((p) => p.id === planId);
+      const start = plan ? plan.start : members.length ? members[0].plan.at : 9 * 60;
+      const ids = members.map((x) => x.id).filter((id) => id !== taskId);
+      ids.splice(u.clamp(index == null ? ids.length : index, 0, ids.length), 0, taskId);
+      ids.forEach((id, i) => {
+        const x = LP.task(id);
+        const gap = x.plan ? x.plan.gap || 0 : x.duration >= LP.BREAK_AFTER ? 10 : 0;
+        x.plan = { id: planId, i, at: start, gap };
+      });
+    }
+    if (src) renumber(src);
     LP.save();
   };
   LP.planToBoard = function (planId) {

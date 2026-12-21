@@ -174,7 +174,7 @@ window.LP = window.LP || {};
   const radioBtn = document.getElementById('btn-radio');
   radioBtn.addEventListener('click', () => LP.openRadio(radioBtn));
 
-  document.getElementById('btn-export').addEventListener('click', () => {
+  LP.exportFile = () => {
     if (!LP.embedded) return LP.storage.exportFile(LP.data);
     // на сторінці за посиланням файли не завантажуються — показуємо дані текстом, щоб скопіювати
     const json = JSON.stringify(LP.data);
@@ -203,9 +203,9 @@ window.LP = window.LP || {};
       },
       onSubmit: () => {},
     });
-  });
+  };
   const fileInput = document.getElementById('file-import');
-  document.getElementById('btn-import').addEventListener('click', () => fileInput.click());
+  LP.importFile = () => fileInput.click();
   fileInput.addEventListener('change', async () => {
     const f = fileInput.files[0];
     fileInput.value = '';
@@ -291,18 +291,24 @@ window.LP = window.LP || {};
       for (let h = from; h <= to; h++) o += `<option value="${h}" ${h === sel ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`;
       return o;
     };
+    const TABS = [['plan', 'Розклад'], ['look', 'Вигляд'], ['remind', 'Нагадування'], ['apps', 'Звʼязки'], ['data', 'Дані']];
+    const tab0 = TABS.some(([k]) => k === LP.view.setTab) ? LP.view.setTab : 'plan';
+    const pane = (k, html) => `<section class="set-pane" data-pane="${k}" ${k === tab0 ? '' : 'hidden'}>${html}</section>`;
     LP.modal({
       title: 'Налаштування',
       body: `
-        <div class="row">
+        <div class="set-tabs" role="tablist">${TABS.map(([k, t]) => `<button type="button" role="tab" class="set-tab ${k === tab0 ? 'on' : ''}" data-set-tab="${k}" aria-selected="${k === tab0}">${t}</button>`).join('')}</div>
+        ${pane('plan', `        <div class="row">
           <label class="field"><span>День у розкладі починається</span><select name="dayStart">${hourOpts(s.dayStart, 0, 12)}</select></label>
           <label class="field"><span>і закінчується</span><select name="dayEnd">${hourOpts(s.dayEnd, 13, 24)}</select></label>
         </div>
-        <div class="field"><span>Основний колір</span><div class="accent-row">${Object.entries(LP.ACCENTS).map(([k, a]) =>
-          `<label class="accent-opt"><input type="radio" name="accent" value="${k}" ${k === (s.accent || 'red') ? 'checked' : ''}><span><i style="background:${a.c}"></i>${a.name}</span></label>`).join('')}</div></div>
         <label class="check"><input type="checkbox" name="orderWarnings" ${s.orderWarnings !== false ? 'checked' : ''}> Попереджати про важкі справи підряд</label>
         <label class="check"><input type="checkbox" name="fitDay" ${s.fitDay !== false ? 'checked' : ''}> Весь день на екрані без прокрутки</label>
-        <div class="field tg-set"><span>Нагадування в Telegram</span>
+        <p class="hint">Ctrl+Z скасовує останню дію, Ctrl+Y повертає. Історія дій зберігається, поки відкрита сторінка.</p>`)}
+        ${pane('look', `        <div class="field"><span>Основний колір</span><div class="accent-row">${Object.entries(LP.ACCENTS).map(([k, a]) =>
+          `<label class="accent-opt"><input type="radio" name="accent" value="${k}" ${k === (s.accent || 'red') ? 'checked' : ''}><span><i style="background:${a.c}"></i>${a.name}</span></label>`).join('')}</div></div>
+`)}
+        ${pane('remind', `        <div class="field tg-set"><span>Нагадування в Telegram</span>
           <div class="tg-link">
             <div class="tg-link-row">
               <button type="button" class="btn btn-primary" data-tg-link>${s.tgChat ? 'ПІДКЛЮЧИТИ ЗАНОВО' : 'ПІДКЛЮЧИТИ TELEGRAM →'}</button>
@@ -318,6 +324,7 @@ window.LP = window.LP || {};
             <label class="field"><span>Нагадувати</span><select name="remindBefore">${[[-1, 'не нагадувати'], [0, 'на початку'], [5, 'за 5 хв'], [10, 'за 10 хв'], [15, 'за 15 хв'], [30, 'за 30 хв'], [60, 'за годину']].map(([v, t]) => `<option value="${v}" ${v === s.remindBefore ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
             <label class="field"><span>План на день</span><select name="morningAt">${[[-1, 'не надсилати']].concat([6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((h) => [h * 60, LP.u.fmtTime(h * 60)])).map(([v, t]) => `<option value="${v}" ${v === s.morningAt ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
           </div>
+          <label class="field"><span>Нагадати про «Як ти?», якщо ще не записано</span><select name="journalAt">${[[-1, 'не нагадувати']].concat([20, 20.5, 21, 21.5, 22, 22.5, 23].map((h) => [h * 60, 'о ' + LP.u.fmtTime(h * 60)])).map(([v, t]) => `<option value="${v}" ${v === s.journalAt ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
           <div class="field city-field"><span>Місто для погоди в плані дня</span>
             <div class="city-row">
               <input type="text" name="cityQ" value="${LP.u.esc(s.city ? s.city.name : '')}" placeholder="Київ, Львів, Berlin…" autocomplete="off">
@@ -329,22 +336,17 @@ window.LP = window.LP || {};
           </div>
           <p class="hint">Щоб бот знав, коли писати, у хмару йдуть розклад і дати з «Року» на 3 тижні вперед: назви, дати й час. Решта даних зашифрована. Без підключення нічого не передається.</p>
         </div>
-        <div class="storage-meter"><span class="label">ДАНІ</span>
-          <p class="hint">Дані зберігаються в цьому браузері, а зашифрована копія лежить у хмарі й синхронізується між пристроями. Зайнято ${(JSON.stringify(LP.data).length * 2 / 1024).toFixed(0)} КБ з приблизно 5 000 КБ. Найбільше місця беруть картинки цілей.</p></div>
-        <p class="hint">Ctrl+Z скасовує останню дію, Ctrl+Y повертає. Історія дій зберігається, поки відкрита сторінка.</p>
-        <p class="hint">Час від часу роби «Експорт». Це твоя резервна копія у файлі.</p>
+`)}
+        ${pane('apps', `
         <div class="set-file"><span class="mono">GOOGLE CALENDAR, OUTLOOK</span><button type="button" class="btn btn-sm" data-set-cals>Календарі →</button></div>
         <div class="set-file"><span class="mono">ПОМІЧНИК · ${LP.data.settings.aiOk ? 'УВІМКНЕНО' : 'ВИМКНЕНО'}</span><button type="button" class="btn btn-sm" data-set-ai>${LP.data.settings.aiOk ? 'Вимкнути' : 'Що це →'}</button></div>
+        <div class="set-file"><span class="mono">ФІНАНСИ НА СВІЙ ЛАД</span><a class="btn btn-sm" href="https://4308-ua.github.io/finansy-na-sviy-lad/" target="_blank" rel="noopener">Відкрити →</a></div>
+        <p><button type="button" class="link-btn" data-tour-again>ПОКАЗАТИ ТУР ЩЕ РАЗ →</button> &nbsp; <button type="button" class="link-btn" data-set-feedback>НАПИСАТИ ВІДГУК →</button></p>`)}
+        ${pane('data', `        <div class="storage-meter"><span class="label">ДАНІ</span>
+          <p class="hint">Дані зберігаються в цьому браузері, а зашифрована копія лежить у хмарі й синхронізується між пристроями. Зайнято ${(JSON.stringify(LP.data).length * 2 / 1024).toFixed(0)} КБ з приблизно 5 000 КБ. Найбільше місця беруть картинки цілей.</p></div>
         <div class="set-file"><span class="mono">КОПІЯ У ФАЙЛІ</span><button type="button" class="btn btn-sm" data-set-export>Експорт</button><button type="button" class="btn btn-sm" data-set-import>Імпорт</button></div>
-        <p><button type="button" class="link-btn" data-tour-again>ПОКАЗАТИ ТУР ЩЕ РАЗ →</button> &nbsp; <button type="button" class="link-btn" data-set-feedback>НАПИСАТИ ВІДГУК →</button></p>`,
-      extra: [{
-        text: 'Стерти всі дані',
-        className: 'btn-danger',
-        onClick: () => {
-          if (!confirm('Стерти всі цілі, справи, звички й оцінки? Повернути їх не вийде.')) return false;
-          LP.replaceData({ settings: Object.assign({}, LP.data.settings) });
-        },
-      }],
+        <p class="hint">Час від часу роби «Експорт». Це твоя резервна копія у файлі.</p>
+        <div class="set-danger"><button type="button" class="btn btn-danger" data-wipe>Стерти всі дані</button><span class="hint">Цілі, справи, звички й оцінки зникнуть назавжди.</span></div>`)}`,
       onOpen: (form) => {
         // місто: пошук через Open-Meteo (без ключа) або геолокація
         let city = s.city || null;
@@ -407,9 +409,20 @@ window.LP = window.LP || {};
         });
         const off = form.querySelector('[data-tg-off]');
         if (off) off.addEventListener('click', () => { form.tgChat.value = ''; s.tgChat = ''; LP.save({ render: false }); off.remove(); tgSay('Відключено. Нагадувань більше не буде.'); });
+        // вкладки
+        form.querySelectorAll('[data-set-tab]').forEach((b) => b.addEventListener('click', () => {
+          LP.view.setTab = b.dataset.setTab;
+          form.querySelectorAll('[data-set-tab]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
+          form.querySelectorAll('.set-pane').forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.setTab; });
+        }));
+        form.querySelector('[data-wipe]').addEventListener('click', () => {
+          if (!confirm('Стерти всі цілі, справи, звички й оцінки? Повернути їх не вийде.')) return;
+          LP.closeModal();
+          LP.replaceData({ settings: Object.assign({}, LP.data.settings) });
+        });
         form.querySelector('[data-tour-again]').addEventListener('click', () => { LP.closeModal(); setTimeout(LP.startTour, 200); });
-        form.querySelector('[data-set-export]').addEventListener('click', () => { LP.closeModal(); document.getElementById('btn-export').click(); });
-        form.querySelector('[data-set-import]').addEventListener('click', () => { LP.closeModal(); document.getElementById('btn-import').click(); });
+        form.querySelector('[data-set-export]').addEventListener('click', () => { LP.closeModal(); setTimeout(LP.exportFile, 200); });
+        form.querySelector('[data-set-import]').addEventListener('click', () => { LP.importFile(); LP.closeModal(); });
         form.querySelector('[data-set-cals]').addEventListener('click', () => { LP.closeModal(); setTimeout(LP.openCalendars, 200); });
         form.querySelector('[data-set-ai]').addEventListener('click', (e) => {
           if (LP.data.settings.aiOk) {
@@ -432,6 +445,7 @@ window.LP = window.LP || {};
         s.tgChat = form.tgChat.value.trim();
         s.remindBefore = parseInt(form.remindBefore.value, 10);
         s.morningAt = parseInt(form.morningAt.value, 10);
+        s.journalAt = parseInt(form.journalAt.value, 10);
         s.city = form._city ? form._city() : s.city;
         LP.view.calScroll = null;
         LP.save();
@@ -444,6 +458,11 @@ window.LP = window.LP || {};
   });
 
   LP.render();
+  // посилання з нагадування в Telegram: одразу відкрити «Як ти?» на сьогодні
+  if (location.hash === '#journal') {
+    history.replaceState(null, '', location.pathname + location.search);
+    setTimeout(() => LP.openJournal(LP.u.today()), 400);
+  }
 })(window.LP);
 
 // Робота без інтернету й «Додати на головний екран» (лише коли планер відкрито з сайту, не з файлу)

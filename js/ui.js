@@ -470,7 +470,7 @@ window.LP = window.LP || {};
   LP.openTaskForm = function (task, { toBacklog = false } = {}) {
     const t = Object.assign({ title: '', mood: 'mid', duration: 60, bonus: '', note: '', goalId: null, subgoalId: null, stage: 'board' }, task);
     const onBoard = t.stage === 'board';
-    const durOpts = [15, 30, 45, 60, 90, 120, 180, 240].map((m) => `<option value="${m}" ${m === t.duration ? 'selected' : ''}>${u.fmtHours(m)}</option>`).join('');
+    const durOpts = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240].concat(t.duration && ![10, 15, 20, 30, 45, 60, 90, 120, 180, 240].includes(t.duration) ? [t.duration] : []).sort((a, b) => a - b).map((m) => `<option value="${m}" ${m === t.duration ? 'selected' : ''}>${u.fmtHours(m)}</option>`).join('');
 
     const collect = (form, stage) => {
       const mood = form.querySelector('input[name=mood]:checked').value;

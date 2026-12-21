@@ -57,7 +57,7 @@ window.LP = window.LP || {};
     return o;
   };
   const durOpts = (sel) => DURS.concat(DURS.includes(sel) ? [] : [sel]).sort((a, b) => a - b)
-    .map((d) => `<option value="${d}" ${d === sel ? 'selected' : ''}>${d} хв</option>`).join('');
+    .map((d) => `<option value="${d}" ${d === sel ? 'selected' : ''}>${LP.u.fmtHours(d)}</option>`).join('');
 
   // Клік по прийому їжі в розкладі
   LP.openMealForm = function (id, date) {

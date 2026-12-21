@@ -129,7 +129,9 @@ window.LP = window.LP || {};
     }));
     let dates = [];
     try { dates = LP.yearDates ? LP.yearDates(today, LP.u.addDays(today, 21)) : []; } catch (e) { dates = []; }
-    return { settings: { tgChat: s.tgChat, remindBefore: s.remindBefore, morningAt: s.morningAt, city: s.city ? { name: s.city.name, lat: s.city.lat, lon: s.city.lon } : null }, events, dates };
+    // дні, коли «Як ти?» вже записано (лише дати, без змісту) — щоб бот не нагадував даремно
+    const journaled = [0, 1, 2].map((k) => LP.u.addDays(today, -k)).filter((d) => { const j = LP.journal(d); return j && (j.state || j.score || (j.note && j.note.trim())); });
+    return { settings: { tgChat: s.tgChat, remindBefore: s.remindBefore, morningAt: s.morningAt, journalAt: s.journalAt, city: s.city ? { name: s.city.name, lat: s.city.lat, lon: s.city.lon } : null }, events, dates, journaled };
   }
   async function decodeRow(row) {
     if (!row) return null;

@@ -21,6 +21,7 @@ window.LP = window.LP || {};
       gen: ['січ', 'лют', 'бер', 'квіт', 'трав', 'черв', 'лип', 'серп', 'вер', 'жовт', 'лист', 'груд'],
       months: ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'],
       h: ' год',
+      m: ' хв',
     },
     en: {
       short: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
@@ -28,6 +29,7 @@ window.LP = window.LP || {};
       gen: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
       months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
       h: ' h',
+      m: ' min',
     },
   };
   const T = () => (en() ? L.en : L.uk);
@@ -102,9 +104,20 @@ window.LP = window.LP || {};
       const [h, m] = String(str).split(':').map(Number);
       return h * 60 + (m || 0);
     },
+    // тривалість людською мовою: «10 хв», «1 год», «1 год 30 хв»; від 10 годин — лише години
     fmtHours(min) {
-      const h = Math.round((min / 60) * 10) / 10;
-      return (en() ? String(h) : String(h).replace('.', ',')) + T().h;
+      const m = Math.max(0, Math.round(Number(min) || 0));
+      if (m < 60) return m + T().m;
+      if (m >= 600) return Math.round(m / 60) + T().h;
+      const h = Math.floor(m / 60), r = m % 60;
+      return h + T().h + (r ? ' ' + r + T().m : '');
+    },
+    // коротко для вузьких місць: «45хв», «3г», «9г50»
+    fmtHoursShort(min) {
+      const m = Math.max(0, Math.round(Number(min) || 0));
+      if (m < 60) return m + (en() ? 'm' : 'хв');
+      const h = Math.floor(m / 60), r = m % 60;
+      return h + (en() ? 'h' : 'г') + (r ? String(r).padStart(2, '0') : '');
     },
 
     // ---- інше ----

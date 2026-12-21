@@ -245,7 +245,7 @@ window.LP = window.LP || {};
     const head = days.map((d, k) => {
       const mins = byDay[d].reduce((n, x) => n + (x.o.ev.end - x.o.ev.start), 0);
       return `<button type="button" class="mw-day ${d === today ? 'is-today' : ''} ${d < today ? 'is-past' : ''} ${k >= 5 ? 'weekend' : ''}" data-mwday="${d}" aria-label="${u.DAYS_LONG[k]}, ${u.fmtDay(d)}: відкрити день">
-        <small>${u.DAYS_SHORT[k].toUpperCase()}</small><b>${u.parse(d).getDate()}</b><i>${mins ? (Math.round(mins / 6) / 10).toString().replace('.', ',') + ' г' : '—'}</i></button>`;
+        <small>${u.DAYS_SHORT[k].toUpperCase()}</small><b>${u.parse(d).getDate()}</b><i>${mins ? u.fmtHoursShort(mins) : '—'}</i></button>`;
     }).join('');
     const cols = days.map((d, k) => {
       const ext = LP.calItemsOn ? LP.calItemsOn(d).filter((x) => !x.all) : [];
@@ -486,7 +486,7 @@ window.LP = window.LP || {};
         ${overview ? (() => {
           const all = days.reduce((n, d) => n + byDay[d].length, 0);
           const mins = days.reduce((n, d) => n + byDay[d].reduce((k, x) => k + (x.o.ev.end - x.o.ev.start), 0), 0);
-          return `<div class="m-daybar is-week"><span>${u.parse(days[0]).getDate()} — ${u.fmtDay(days[6]).toUpperCase()} · ${all} ${all % 10 === 1 && all % 100 !== 11 ? 'СПРАВА' : [2, 3, 4].includes(all % 10) && ![12, 13, 14].includes(all % 100) ? 'СПРАВИ' : 'СПРАВ'} · ${(Math.round(mins / 6) / 10).toString().replace('.', ',')} ГОД</span>${modeSw}</div>`;
+          return `<div class="m-daybar is-week"><span>${u.parse(days[0]).getDate()} — ${u.fmtDay(days[6]).toUpperCase()} · ${all} ${all % 10 === 1 && all % 100 !== 11 ? 'СПРАВА' : [2, 3, 4].includes(all % 10) && ![12, 13, 14].includes(all % 100) ? 'СПРАВИ' : 'СПРАВ'} · ${u.fmtHours(mins).toUpperCase()}</span>${modeSw}</div>`;
         })() : `<div class="m-daybar ${mday === today ? 'is-today' : ''}">
           <span>${u.DAYS_SHORT[u.weekday(mday)].toUpperCase()}, ${u.fmtDay(mday).toUpperCase()}</span>
 ${jBtn}${modeSw}</div>`}`;
@@ -925,7 +925,7 @@ ${jBtn}${modeSw}</div>`}`;
     // Цілий план із беклогу — у день, у тому ж порядку й з тими ж перервами
     root.querySelectorAll('[data-plan-drag]').forEach((head) => {
       head.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0) return;
+        if (e.button !== 0 || e.target.closest('button')) return;
         e.preventDefault();
         const plan = LP.backlogPlans().find((p) => p.id === head.dataset.planDrag);
         if (!plan) return;
