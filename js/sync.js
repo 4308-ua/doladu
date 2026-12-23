@@ -279,13 +279,14 @@ window.LP = window.LP || {};
         p: 'Особистий планер: день, тиждень, рік, цілі й баланс. Дані шифруються на твоєму пристрої, тож їх не бачить ніхто, крім тебе.',
         f: `${EMAIL(opts.email)}${field('password', 'Пароль', 'password', 'autocomplete="current-password"')}`,
         b: '<button type="submit" class="btn btn-primary" data-act="in">УВІЙТИ</button><button type="button" class="btn" data-go="signup">СТВОРИТИ АКАУНТ</button>',
-        l: '<button type="button" class="link-btn" data-go="forgot">Забув пароль?</button>',
+        l: '<button type="button" class="link-btn" data-go="forgot">Забув пароль?</button> <a class="link-btn" href="privacy.html" target="_blank" rel="noopener">Приватність</a>',
       },
       signup: {
         h: 'Новий акаунт',
         p: 'Пароль від 8 символів. Ним же відкриваються твої зашифровані дані, тож обери надійний і запамʼятай його.',
         f: `${EMAIL(opts.email)}${field('password', 'Пароль', 'password', 'autocomplete="new-password"')}${field('password2', 'Ще раз пароль', 'password', 'autocomplete="new-password"')}`,
         b: '<button type="submit" class="btn btn-primary" data-act="up">СТВОРИТИ</button><button type="button" class="btn" data-go="login">У МЕНЕ Є АКАУНТ</button>',
+        l: '<span class="hint">Створюючи акаунт, ти погоджуєшся з <a href="privacy.html" target="_blank" rel="noopener">політикою приватності</a>.</span>',
       },
       forgot: {
         h: 'Відновити пароль',
@@ -476,6 +477,43 @@ window.LP = window.LP || {};
     if (s < 3600) return Math.round(s / 60) + ' хв тому';
     return new Date(ms).toLocaleString('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   }
+  // Видалення акаунта: усе на сервері (зашифрований планер, Telegram, відгуки, лічильники) і сам акаунт
+  LP.openDeleteAccount = function () {
+    if (!auth) return;
+    LP.modal({
+      title: 'Видалити акаунт',
+      body: `<p>Акаунт <b>${esc(auth.user.email)}</b> і все, що лежить на сервері, зникнуть назавжди: зашифрована копія планера, підключення Telegram і його нагадування, календарна адреса, відгуки й лічильники помічника.</p>
+        <p class="hint">Повернути не вийде. Якщо хочеш зберегти записи, спершу зроби «Експорт» у налаштуваннях. «Фінанси на свій лад» мають окремий акаунт, його це не стосується.</p>
+        <label class="check"><input type="checkbox" name="wipeLocal" checked> Стерти дані й на цьому пристрої</label>
+        <label class="field"><span>Щоб підтвердити, напиши ВИДАЛИТИ</span><input type="text" name="confirmDel" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>`,
+      submitText: 'Видалити назавжди',
+      onOpen: (form) => { form.querySelector('button[type=submit]').classList.add('btn-kill'); },
+      onSubmit: (form) => {
+        if (form.confirmDel.value.trim().toUpperCase() !== 'ВИДАЛИТИ') { LP.showErrors(form, ['Напиши слово ВИДАЛИТИ, щоб підтвердити.']); return false; }
+        const wipe = form.wipeLocal.checked;
+        const btn = form.querySelector('button[type=submit]');
+        btn.disabled = true; btn.textContent = 'Видаляю…';
+        (async () => {
+          let r, data = {};
+          try {
+            r = await fetch(`${URL_}/functions/v1/delete-account`, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'ВИДАЛИТИ' }) });
+            try { data = await r.json(); } catch (e) { /* порожньо */ }
+          } catch (e) { r = null; }
+          if (!r || !r.ok) {
+            btn.disabled = false; btn.textContent = 'Видалити назавжди';
+            return LP.showErrors(form, [!r ? 'Немає звʼязку з сервером. Спробуй ще раз.' : 'Не вийшло видалити до кінця. Спробуй ще раз або напиши відгук.']);
+          }
+          forget();
+          if (wipe) { localStorage.removeItem(DATA_KEY); Object.keys(localStorage).filter((k) => k.startsWith('life-planner.')).forEach((k) => localStorage.removeItem(k)); }
+          LP.closeModal();
+          alert('Акаунт видалено.' + (wipe ? ' Дані на цьому пристрої теж стерто.' : ' Записи на цьому пристрої лишились і працюють без акаунта.'));
+          location.reload();
+        })();
+        return false;
+      },
+    });
+  };
+
   LP.openSync = function () {
     if (!auth) return gate('login');
     LP.modal({
@@ -487,10 +525,12 @@ window.LP = window.LP || {};
         <div class="acc-acts">
           <button type="button" class="btn btn-sm" data-acc="pass">ЗМІНИТИ ПАРОЛЬ</button>
           <button type="button" class="btn btn-sm" data-acc="code">НОВИЙ КОД ВІДНОВЛЕННЯ</button>
-        </div>`,
+        </div>
+        <p class="acc-legal"><a href="privacy.html" target="_blank" rel="noopener">Політика приватності</a> · <button type="button" class="link-btn acc-del" data-acc="delete">Видалити акаунт</button></p>`,
       extra: [{ text: 'Вийти', className: 'btn-danger', onClick: () => { signOut(); } }],
       onOpen: (form) => {
         form.querySelector('[data-acc=pass]').addEventListener('click', changePassword);
+        form.querySelector('[data-acc=delete]').addEventListener('click', () => { LP.closeModal(); setTimeout(LP.openDeleteAccount, 200); });
         form.querySelector('[data-acc=code]').addEventListener('click', async () => {
           if (!dek) return;
           const code = newCode();

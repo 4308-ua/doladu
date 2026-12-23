@@ -346,7 +346,9 @@ window.LP = window.LP || {};
           <p class="hint">Дані зберігаються в цьому браузері, а зашифрована копія лежить у хмарі й синхронізується між пристроями. Зайнято ${(JSON.stringify(LP.data).length * 2 / 1024).toFixed(0)} КБ з приблизно 5 000 КБ. Найбільше місця беруть картинки цілей.</p></div>
         <div class="set-file"><span class="mono">КОПІЯ У ФАЙЛІ</span><button type="button" class="btn btn-sm" data-set-export>Експорт</button><button type="button" class="btn btn-sm" data-set-import>Імпорт</button></div>
         <p class="hint">Час від часу роби «Експорт». Це твоя резервна копія у файлі.</p>
-        <div class="set-danger"><button type="button" class="btn btn-danger" data-wipe>Стерти всі дані</button><span class="hint">Цілі, справи, звички й оцінки зникнуть назавжди.</span></div>`)}`,
+        <div class="set-danger"><button type="button" class="btn btn-danger" data-wipe>Стерти всі дані</button><span class="hint">Цілі, справи, звички й оцінки зникнуть назавжди.</span></div>
+        ${LP.sync && LP.sync.signedIn ? '<div class="set-danger"><button type="button" class="btn btn-danger" data-del-acc>Видалити акаунт</button><span class="hint">Акаунт і все на сервері зникнуть назавжди.</span></div>' : ''}
+        <p class="hint"><a href="privacy.html" target="_blank" rel="noopener">Політика приватності</a> — що й де зберігається.</p>`)}`,
       onOpen: (form) => {
         // місто: пошук через Open-Meteo (без ключа) або геолокація
         let city = s.city || null;
@@ -415,6 +417,8 @@ window.LP = window.LP || {};
           form.querySelectorAll('[data-set-tab]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
           form.querySelectorAll('.set-pane').forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.setTab; });
         }));
+        const delAcc = form.querySelector('[data-del-acc]');
+        if (delAcc) delAcc.addEventListener('click', () => { LP.closeModal(); setTimeout(LP.openDeleteAccount, 200); });
         form.querySelector('[data-wipe]').addEventListener('click', () => {
           if (!confirm('Стерти всі цілі, справи, звички й оцінки? Повернути їх не вийде.')) return;
           LP.closeModal();

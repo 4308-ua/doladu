@@ -3438,3 +3438,6 @@ body.pl-dragging .bl-loose-drop { display: block; }
   /* масштаб дошки — ліворуч, щоб не ховався під кнопкою помічника */
   html .zoom-ctl { right: auto !important; left: 10px !important; }
 }
+html .btn-kill, html .btn-kill:hover { background: var(--red) !important; border-color: var(--red) !important; color: #fff !important; }
+.acc-legal { margin-top: 16px; font-size: 14px; color: #55524c; }
+.acc-legal .acc-del { color: var(--red); }
