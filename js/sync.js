@@ -279,7 +279,7 @@ window.LP = window.LP || {};
         p: 'Особистий планер: день, тиждень, рік, цілі й баланс. Дані шифруються на твоєму пристрої, тож їх не бачить ніхто, крім тебе.',
         f: `${EMAIL(opts.email)}${field('password', 'Пароль', 'password', 'autocomplete="current-password"')}`,
         b: '<button type="submit" class="btn btn-primary" data-act="in">УВІЙТИ</button><button type="button" class="btn" data-go="signup">СТВОРИТИ АКАУНТ</button>',
-        l: '<button type="button" class="link-btn" data-go="forgot">Забув пароль?</button> <a class="link-btn" href="privacy.html" target="_blank" rel="noopener">Приватність</a>',
+        l: '<button type="button" class="link-btn" data-go="forgot">Забув пароль?</button> <a class="link-btn" href="privacy.html" target="_blank" rel="noopener">Приватність</a>' + (LP.installed && !LP.installed() ? ' <button type="button" class="link-btn" data-install>Встановити програму</button>' : ''),
       },
       signup: {
         h: 'Новий акаунт',
@@ -341,6 +341,7 @@ window.LP = window.LP || {};
     const form = screen.querySelector('form');
     const first = form.querySelector('input:not([type=checkbox])');
     if (first) setTimeout(() => (opts.email && form.password ? form.password : first).focus(), 40);
+    screen.querySelectorAll('[data-install]').forEach((b) => b.addEventListener('click', () => LP.openInstall && LP.openInstall()));
     screen.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => gate(b.dataset.go, { email: form.email ? form.email.value.trim() : opts.email })));
     form.addEventListener('submit', (e) => { e.preventDefault(); act(form.querySelector('[type=submit]').dataset.act, form, opts); });
     form.querySelectorAll('button[type=button][data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act, form, opts)));
@@ -484,7 +485,7 @@ window.LP = window.LP || {};
       title: 'Видалити акаунт',
       body: `<p>Акаунт <b>${esc(auth.user.email)}</b> і все, що лежить на сервері, зникнуть назавжди: зашифрована копія планера, підключення Telegram і його нагадування, календарна адреса, відгуки й лічильники помічника.</p>
         <p class="hint">Повернути не вийде. Якщо хочеш зберегти записи, спершу зроби «Експорт» у налаштуваннях. «Фінанси на свій лад» мають окремий акаунт, його це не стосується.</p>
-        <label class="check"><input type="checkbox" name="wipeLocal" checked> Стерти дані й на цьому пристрої</label>
+        <label class="check"><input type="checkbox" name="wipeLocal" checked> Стерти дані й на цьому пристрої (якщо зняти галочку, копія лишиться в браузері до нового входу)</label>
         <label class="field"><span>Щоб підтвердити, напиши ВИДАЛИТИ</span><input type="text" name="confirmDel" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>`,
       submitText: 'Видалити назавжди',
       onOpen: (form) => { form.querySelector('button[type=submit]').classList.add('btn-kill'); },
@@ -506,7 +507,7 @@ window.LP = window.LP || {};
           forget();
           if (wipe) { localStorage.removeItem(DATA_KEY); Object.keys(localStorage).filter((k) => k.startsWith('life-planner.')).forEach((k) => localStorage.removeItem(k)); }
           LP.closeModal();
-          alert('Акаунт видалено.' + (wipe ? ' Дані на цьому пристрої теж стерто.' : ' Записи на цьому пристрої лишились і працюють без акаунта.'));
+          alert('Акаунт видалено.' + (wipe ? ' Дані на цьому пристрої теж стерто.' : ' Копія записів лишилась у браузері цього пристрою.'));
           location.reload();
         })();
         return false;

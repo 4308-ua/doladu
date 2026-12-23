@@ -133,6 +133,9 @@ window.LP = window.LP || {};
     const t = localStorage.getItem('life-planner.tab');
     if (t && LP.views[t]) LP.view.tab = t === 'habits' ? 'week' : t;
   } catch (e) {}
+  // ярлики встановленої програми (правий клік по іконці): ?go=board|week|calm|ai
+  const go = new URLSearchParams(location.search).get('go');
+  if (go && LP.views[go]) LP.view.tab = go;
 
   const shiftWeek = (n) => {
     LP.view.weekStart = u.addDays(LP.view.weekStart, 7 * n);
@@ -340,6 +343,7 @@ window.LP = window.LP || {};
         ${pane('apps', `
         <div class="set-file"><span class="mono">GOOGLE CALENDAR, OUTLOOK</span><button type="button" class="btn btn-sm" data-set-cals>Календарі →</button></div>
         <div class="set-file"><span class="mono">ПОМІЧНИК · ${LP.data.settings.aiOk ? 'УВІМКНЕНО' : 'ВИМКНЕНО'}</span><button type="button" class="btn btn-sm" data-set-ai>${LP.data.settings.aiOk ? 'Вимкнути' : 'Що це →'}</button></div>
+        <div class="set-file"><span class="mono">ПРОГРАМА НА КОМПʼЮТЕРІ Й ТЕЛЕФОНІ${LP.installed && LP.installed() ? ' · ВСТАНОВЛЕНО' : ''}</span><button type="button" class="btn btn-sm" data-set-install>${LP.installed && LP.installed() ? 'Як це працює' : 'Встановити →'}</button></div>
         <div class="set-file"><span class="mono">ФІНАНСИ НА СВІЙ ЛАД</span><a class="btn btn-sm" href="https://4308-ua.github.io/finansy-na-sviy-lad/" target="_blank" rel="noopener">Відкрити →</a></div>
         <p><button type="button" class="link-btn" data-tour-again>ПОКАЗАТИ ТУР ЩЕ РАЗ →</button> &nbsp; <button type="button" class="link-btn" data-set-feedback>НАПИСАТИ ВІДГУК →</button></p>`)}
         ${pane('data', `        <div class="storage-meter"><span class="label">ДАНІ</span>
@@ -417,6 +421,7 @@ window.LP = window.LP || {};
           form.querySelectorAll('[data-set-tab]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
           form.querySelectorAll('.set-pane').forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.setTab; });
         }));
+        form.querySelector('[data-set-install]').addEventListener('click', () => { LP.closeModal(); setTimeout(() => LP.openInstall(), 200); });
         const delAcc = form.querySelector('[data-del-acc]');
         if (delAcc) delAcc.addEventListener('click', () => { LP.closeModal(); setTimeout(LP.openDeleteAccount, 200); });
         form.querySelector('[data-wipe]').addEventListener('click', () => {
@@ -463,6 +468,8 @@ window.LP = window.LP || {};
 
   LP.render();
   // посилання з нагадування в Telegram: одразу відкрити «Як ти?» на сьогодні
+  if (go === 'ai') setTimeout(() => LP.openAssistant && LP.openAssistant(), 500);
+  if (go) history.replaceState(null, '', location.pathname);
   if (location.hash === '#journal') {
     history.replaceState(null, '', location.pathname + location.search);
     setTimeout(() => LP.openJournal(LP.u.today()), 400);

@@ -2231,7 +2231,7 @@ input[type="password"] { width: 100%; height: 38px; padding: 0 10px; border: 2px
 /* ===== акаунт: екран входу замість планера ===== */
 html.auth-pending body > *:not(.auth-screen) { visibility: hidden; }
 body.is-locked { overflow: hidden; }
-body.is-locked > *:not(.auth-screen):not(.grain) { display: none !important; }
+body.is-locked > *:not(.auth-screen):not(.grain):not(.modal-backdrop):not(.toast) { display: none !important; }
 .auth-screen {
   position: fixed; inset: 0; z-index: 300; overflow-y: auto; display: flex; align-items: center; justify-content: center;
   padding: calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); background: var(--desk, #efeeea);
@@ -3441,3 +3441,17 @@ body.pl-dragging .bl-loose-drop { display: block; }
 html .btn-kill, html .btn-kill:hover { background: var(--red) !important; border-color: var(--red) !important; color: #fff !important; }
 .acc-legal { margin-top: 16px; font-size: 14px; color: #55524c; }
 .acc-legal .acc-del { color: var(--red); }
+
+/* ===== встановлення програми ===== */
+.inst-btn[hidden] { display: none !important; }
+.inst-btn { width: auto !important; gap: 6px; padding: 0 12px 0 9px !important; border-radius: 999px !important; background: var(--ink) !important; color: #fff !important; }
+.inst-btn span { font-size: 13px; font-weight: 700; letter-spacing: 0.01em; }
+.inst-btn svg { stroke: #fff !important; }
+.inst-btn:hover { background: var(--red) !important; }
+.inst-steps { padding-left: 22px; line-height: 1.5; }
+.inst-steps li { margin: 6px 0; }
+@media (max-width: 760px) { .inst-btn span { display: none; } .inst-btn { padding: 0 !important; width: 40px !important; } }
+/* вікно «Встановити програму» має бути видно й поверх екрана входу */
+body.is-locked .modal-backdrop { z-index: 1000; }
+.auth-screen a.link-btn { color: inherit; }
+.auth-screen [data-install] { color: var(--red); }
